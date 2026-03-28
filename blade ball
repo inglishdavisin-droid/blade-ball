@@ -1,0 +1,758 @@
+--[[
+    ╔═══════════════════════════════════════════════════════════════╗
+    ║                    BLADE BALL ULTIMATE SCRIPT                  ║
+    ║                    Criado por: 999ghostfear666 ⛧              ║
+    ║                    Versão: 3.0                                 ║
+    ║                    Discord: https://discord.gg/2fHCWukfy       ║
+    ╚═══════════════════════════════════════════════════════════════╝
+--]]
+
+-- Services
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+
+-- Variables
+local menuVisible = true
+local currentStyle = 1 -- 1: Neon, 2: Arco-Íris, 3: Minimalista, 4: Hacker, 5: Abas
+local currentTab = "Player"
+local dragging = false
+local dragStart, startPos
+local config = {
+    autoParry = false,
+    autoBlock = false,
+    autoDodge = false,
+    perfectParry = false,
+    aimbot = false,
+    antiStun = false,
+    speedBoost = false,
+    jumpPower = false,
+    flyMode = false,
+    noclip = false,
+    infiniteStamina = false,
+    airControl = false,
+    autoCollect = false,
+    infiniteSword = false,
+    invisibleMode = false,
+    noFog = false,
+    brightness = 1,
+    parryDistance = 15,
+    parryDelay = 0.08,
+    speedValue = 32,
+    jumpValue = 80,
+    fovValue = 90,
+    hitboxValue = 1,
+    volume = 0.3,
+    rainbowSpeed = 1,
+    espEnabled = false,
+    chamsEnabled = false,
+    tracersEnabled = false,
+    ballTrajectory = false
+}
+
+-- Core Functions
+local function playClickSound()
+    local sound = Instance.new("Sound")
+    sound.SoundId = "rbxassetid://9120141073"
+    sound.Volume = config.volume
+    sound.Parent = SoundService
+    sound:Play()
+    game:GetService("Debris"):AddItem(sound, 1)
+end
+
+local function createNotification(title, text, duration)
+    local notification = Instance.new("Frame")
+    notification.Size = UDim2.new(0, 300, 0, 60)
+    notification.Position = UDim2.new(1, 10, 0, 10)
+    notification.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+    notification.BackgroundTransparency = 0.1
+    notification.BorderSizePixel = 0
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = notification
+    
+    local titleLabel = Instance.new("TextLabel")
+    titleLabel.Size = UDim2.new(1, 0, 0, 25)
+    titleLabel.Position = UDim2.new(0, 10, 0, 5)
+    titleLabel.BackgroundTransparency = 1
+    titleLabel.Text = title
+    titleLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    titleLabel.Font = Enum.Font.GothamBold
+    titleLabel.TextSize = 14
+    titleLabel.Parent = notification
+    
+    local textLabel = Instance.new("TextLabel")
+    textLabel.Size = UDim2.new(1, 0, 0, 30)
+    textLabel.Position = UDim2.new(0, 10, 0, 30)
+    textLabel.BackgroundTransparency = 1
+    textLabel.Text = text
+    textLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+    textLabel.TextXAlignment = Enum.TextXAlignment.Left
+    textLabel.Font = Enum.Font.Gotham
+    textLabel.TextSize = 12
+    textLabel.Parent = notification
+    
+    notification.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    
+    TweenService:Create(notification, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Position = UDim2.new(1, -320, 0, 10)}):Play()
+    wait(duration or 3)
+    TweenService:Create(notification, TweenInfo.new(0.3, Enum.EasingStyle.Quad), {Position = UDim2.new(1, 10, 0, 10)}):Play()
+    wait(0.3)
+    notification:Destroy()
+end
+
+-- Combat Functions
+local function toggleAutoParry()
+    config.autoParry = not config.autoParry
+    if config.autoParry then
+        spawn(function()
+            while config.autoParry do
+                local ball = Workspace:FindFirstChild("Ball") or Workspace:FindFirstChild("BladeBall")
+                if ball and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local distance = (ball.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+                    if distance < config.parryDistance then
+                        local tool = LocalPlayer.Backpack:FindFirstChildWhichIsA("Tool")
+                        if tool then
+                            LocalPlayer.Character:FindFirstChild("Humanoid"):EquipTool(tool)
+                            wait(config.parryDelay)
+                            LocalPlayer.Character:FindFirstChild("Humanoid"):UnequipTools()
+                        end
+                    end
+                end
+                wait(0.05)
+            end
+        end)
+        createNotification("⚔️ Auto Parry", "Ativado | Distância: " .. config.parryDistance, 2)
+    else
+        createNotification("⚔️ Auto Parry", "Desativado", 2)
+    end
+end
+
+local function toggleAutoBlock()
+    config.autoBlock = not config.autoBlock
+    createNotification("🛡️ Auto Block", config.autoBlock and "Ativado" or "Desativado", 2)
+end
+
+local function toggleAutoDodge()
+    config.autoDodge = not config.autoDodge
+    if config.autoDodge then
+        spawn(function()
+            while config.autoDodge do
+                local ball = Workspace:FindFirstChild("Ball") or Workspace:FindFirstChild("BladeBall")
+                if ball and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local distance = (ball.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+                    if distance < 10 then
+                        local direction = (LocalPlayer.Character.HumanoidRootPart.Position - ball.Position).Unit
+                        LocalPlayer.Character.HumanoidRootPart.CFrame = LocalPlayer.Character.HumanoidRootPart.CFrame + direction * 20
+                    end
+                end
+                wait(0.1)
+            end
+        end)
+    end
+    createNotification("💨 Auto Dodge", config.autoDodge and "Ativado" or "Desativado", 2)
+end
+
+-- Movement Functions
+local function toggleSpeedBoost()
+    config.speedBoost = not config.speedBoost
+    if config.speedBoost and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = config.speedValue
+    elseif LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+        LocalPlayer.Character.Humanoid.WalkSpeed = 16
+    end
+    createNotification("🏃 Speed Boost", config.speedBoost and "Velocidade: " .. config.speedValue or "Desativado", 2)
+end
+
+local function toggleFlyMode()
+    config.flyMode = not config.flyMode
+    if config.flyMode then
+        local bodyVelocity = Instance.new("BodyVelocity")
+        bodyVelocity.MaxForce = Vector3.new(10000, 10000, 10000)
+        bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+        bodyVelocity.Parent = LocalPlayer.Character.HumanoidRootPart
+        
+        spawn(function()
+            while config.flyMode and LocalPlayer.Character do
+                local moveDirection = Vector3.new()
+                if UserInputService:IsKeyDown(Enum.KeyCode.W) then moveDirection = moveDirection + Vector3.new(0, 0, -1) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.S) then moveDirection = moveDirection + Vector3.new(0, 0, 1) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.A) then moveDirection = moveDirection + Vector3.new(-1, 0, 0) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.D) then moveDirection = moveDirection + Vector3.new(1, 0, 0) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then moveDirection = moveDirection + Vector3.new(0, 1, 0) end
+                if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then moveDirection = moveDirection + Vector3.new(0, -1, 0) end
+                
+                if moveDirection.Magnitude > 0 then
+                    moveDirection = moveDirection.Unit * 50
+                end
+                bodyVelocity.Velocity = moveDirection
+                wait()
+            end
+            if bodyVelocity then bodyVelocity:Destroy() end
+        end)
+    else
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            local bodyVelocity = LocalPlayer.Character.HumanoidRootPart:FindFirstChild("BodyVelocity")
+            if bodyVelocity then bodyVelocity:Destroy() end
+        end
+    end
+    createNotification("🕊️ Fly Mode", config.flyMode and "Ativado" or "Desativado", 2)
+end
+
+-- Item Functions
+local function addVisualSword(swordName, effectType)
+    if not LocalPlayer.Character then return end
+    
+    local tool = Instance.new("Tool")
+    tool.Name = swordName
+    tool.RequiresHandle = true
+    tool.CanBeDropped = false
+    
+    local handle = Instance.new("Part")
+    handle.Name = "Handle"
+    handle.Size = Vector3.new(0.8, 0.8, 2.5)
+    handle.Material = Enum.Material.Neon
+    
+    -- Effect colors based on type
+    local effectColors = {
+        Neon = Color3.fromRGB(0, 255, 255),
+        Fire = Color3.fromRGB(255, 50, 0),
+        Ice = Color3.fromRGB(0, 150, 255),
+        None = Color3.fromRGB(200, 200, 200)
+    }
+    handle.Color = effectColors[effectType or "Neon"]
+    
+    -- Add trail effect
+    local trail = Instance.new("Trail")
+    local attachment = Instance.new("Attachment")
+    attachment.Parent = handle
+    trail.Attachment0 = attachment
+    trail.Color = ColorSequence.new(handle.Color)
+    trail.Lifetime = 0.3
+    trail.Parent = handle
+    
+    -- Add particle effect
+    local particles = Instance.new("ParticleEmitter")
+    particles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+    particles.Color = ColorSequence.new(handle.Color)
+    particles.Rate = 50
+    particles.Lifetime = NumberRange.new(0.2)
+    particles.SpreadAngle = Vector2.new(360, 360)
+    particles.VelocityInheritance = 0
+    particles.Parent = handle
+    
+    handle.Parent = tool
+    
+    local weld = Instance.new("Weld")
+    weld.Part0 = LocalPlayer.Character:FindFirstChild("RightHand") or LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    weld.Part1 = handle
+    weld.C0 = CFrame.new(0, -1.2, 0) * CFrame.Angles(math.rad(90), 0, 0)
+    weld.Parent = handle
+    
+    tool.Parent = LocalPlayer.Backpack
+    
+    playClickSound()
+    createNotification("⚔️ Espada Adicionada", swordName .. " (" .. (effectType or "Neon") .. ")", 2)
+end
+
+-- Visual Functions
+local function toggleESP()
+    config.espEnabled = not config.espEnabled
+    if config.espEnabled then
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character then
+                for _, part in ipairs(player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        local highlight = Instance.new("Highlight")
+                        highlight.Adornee = part
+                        highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                        highlight.OutlineColor = Color3.fromRGB(255, 255, 0)
+                        highlight.Parent = part
+                    end
+                end
+            end
+        end
+    else
+        for _, highlight in ipairs(Workspace:GetDescendants()) do
+            if highlight:IsA("Highlight") then highlight:Destroy() end
+        end
+    end
+    createNotification("👁️ ESP", config.espEnabled and "Ativado" or "Desativado", 2)
+end
+
+local function setFOV(value)
+    config.fovValue = value
+    LocalPlayer.CameraMaxZoomDistance = value
+    LocalPlayer.CameraMinZoomDistance = value
+    createNotification("🔭 FOV", "Alterado para " .. value, 1)
+end
+
+local function setBrightness(value)
+    config.brightness = value
+    Lighting.Brightness = value
+    Lighting.ClockTime = 12
+    createNotification("☀️ Brilho", "Alterado para " .. value, 1)
+end
+
+-- Teleport Functions
+local function teleportToBall()
+    local ball = Workspace:FindFirstChild("Ball") or Workspace:FindFirstChild("BladeBall")
+    if ball and LocalPlayer.Character then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = ball.CFrame * CFrame.new(0, 3, 0)
+        createNotification("🌀 Teleporte", "Para a bola", 2)
+    end
+end
+
+local function teleportToSpawn()
+    local spawnLocation = Workspace:FindFirstChild("SpawnLocation")
+    if spawnLocation and LocalPlayer.Character then
+        LocalPlayer.Character.HumanoidRootPart.CFrame = spawnLocation.CFrame
+        createNotification("🏠 Teleporte", "Para o spawn", 2)
+    end
+end
+
+-- UI System
+local function createMenuStyle1() -- Neon Style
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "BladeBallMenu"
+    screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    
+    local menu = Instance.new("Frame")
+    menu.Size = UDim2.new(0, 450, 0, 550)
+    menu.Position = UDim2.new(0.5, -225, 0.5, -275)
+    menu.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
+    menu.BackgroundTransparency = 0.05
+    menu.BorderSizePixel = 0
+    menu.ClipsDescendants = true
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 15)
+    corner.Parent = menu
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(0, 255, 0)
+    stroke.Thickness = 2
+    stroke.Parent = menu
+    
+    -- Glow effect
+    local glow = Instance.new("ImageLabel")
+    glow.Image = "rbxassetid://5028857073"
+    glow.ImageColor3 = Color3.fromRGB(0, 255, 0)
+    glow.ImageTransparency = 0.7
+    glow.Size = UDim2.new(1.2, 0, 1.2, 0)
+    glow.Position = UDim2.new(-0.1, 0, -0.1, 0)
+    glow.BackgroundTransparency = 1
+    glow.ZIndex = 0
+    glow.Parent = menu
+    
+    -- Title
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 60)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "BLADE BALL ULTIMATE ⛧"
+    title.TextColor3 = Color3.fromRGB(0, 255, 0)
+    title.TextScaled = true
+    title.Font = Enum.Font.GothamBold
+    title.Parent = menu
+    
+    local subtitle = Instance.new("TextLabel")
+    subtitle.Size = UDim2.new(1, 0, 0, 30)
+    subtitle.Position = UDim2.new(0, 0, 0, 55)
+    subtitle.BackgroundTransparency = 1
+    subtitle.Text = "999ghostfear666 | Discord: https://discord.gg/2fHCWukfy"
+    subtitle.TextColor3 = Color3.fromRGB(100, 255, 100)
+    subtitle.TextSize = 12
+    subtitle.Font = Enum.Font.Gotham
+    subtitle.Parent = menu
+    
+    -- Content frame
+    local content = Instance.new("ScrollingFrame")
+    content.Size = UDim2.new(1, 0, 1, -100)
+    content.Position = UDim2.new(0, 0, 0, 90)
+    content.BackgroundTransparency = 1
+    content.CanvasSize = UDim2.new(0, 0, 0, 600)
+    content.ScrollBarThickness = 8
+    content.Parent = menu
+    
+    local buttons = {
+        {"⚔️ Auto Parry", toggleAutoParry, "Combat"},
+        {"🛡️ Auto Block", toggleAutoBlock, "Combat"},
+        {"💨 Auto Dodge", toggleAutoDodge, "Combat"},
+        {"🏃 Speed Boost", toggleSpeedBoost, "Movement"},
+        {"🕊️ Fly Mode", toggleFlyMode, "Movement"},
+        {"👁️ ESP", toggleESP, "Visual"},
+        {"🔭 +FOV", function() setFOV(math.min(config.fovValue + 10, 120)) end, "Visual"},
+        {"🔭 -FOV", function() setFOV(math.max(config.fovValue - 10, 70)) end, "Visual"},
+        {"⚡ Teleport to Ball", teleportToBall, "Teleport"},
+        {"🏠 Teleport to Spawn", teleportToSpawn, "Teleport"},
+        {"🎒 Spawn Sword", function()
+            local swordName = "DragonSlayer"
+            addVisualSword(swordName, "Neon")
+        end, "Items"}
+    }
+    
+    local y = 10
+    for _, btn in ipairs(buttons) do
+        local button = Instance.new("TextButton")
+        button.Size = UDim2.new(0.9, 0, 0, 45)
+        button.Position = UDim2.new(0.05, 0, 0, y)
+        button.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+        button.Text = btn[1]
+        button.TextColor3 = Color3.fromRGB(0, 255, 0)
+        button.Font = Enum.Font.Gotham
+        button.TextScaled = true
+        button.Parent = content
+        
+        local btnCorner = Instance.new("UICorner")
+        btnCorner.CornerRadius = UDim.new(0, 8)
+        btnCorner.Parent = button
+        
+        button.MouseEnter:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(0, 100, 0)}):Play()
+        end)
+        
+        button.MouseLeave:Connect(function()
+            TweenService:Create(button, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(20, 20, 20)}):Play()
+        end)
+        
+        button.MouseButton1Click:Connect(function()
+            playClickSound()
+            btn[2]()
+        end)
+        
+        y = y + 55
+    end
+    
+    return screenGui, menu
+end
+
+-- Style 2: Arco-Íris
+local function createMenuStyle2()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "BladeBallMenu"
+    screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    
+    local menu = Instance.new("Frame")
+    menu.Size = UDim2.new(0, 400, 0, 500)
+    menu.Position = UDim2.new(0.5, -200, 0.5, -250)
+    menu.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    menu.BackgroundTransparency = 0.1
+    menu.BorderSizePixel = 0
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 12)
+    corner.Parent = menu
+    
+    -- Rainbow sidebar
+    local sidebar = Instance.new("Frame")
+    sidebar.Size = UDim2.new(0, 10, 1, 0)
+    sidebar.Position = UDim2.new(0, 0, 0, 0)
+    sidebar.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    sidebar.BorderSizePixel = 0
+    sidebar.Parent = menu
+    
+    -- Animated rainbow
+    spawn(function()
+        local hue = 0
+        while menu.Parent do
+            hue = (hue + 0.01 * config.rainbowSpeed) % 1
+            sidebar.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+            wait(0.05)
+        end
+    end)
+    
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 50)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "BLADE BALL ⛧ RAINBOW"
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.TextScaled = true
+    title.Font = Enum.Font.GothamBold
+    title.Parent = menu
+    
+    -- Animated buttons
+    local buttons = {"Auto Parry", "Auto Block", "Speed Boost", "Fly Mode", "ESP", "FOV +", "FOV -", "Teleport to Ball"}
+    local y = 60
+    
+    for i, btnText in ipairs(buttons) do
+        local button = Instance.new("TextButton")
+        button.Size = UDim2.new(0.85, 0, 0, 40)
+        button.Position = UDim2.new(0.075, 0, 0, y)
+        button.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        button.Text = btnText
+        button.TextColor3 = Color3.fromRGB(255, 255, 255)
+        button.Font = Enum.Font.Gotham
+        button.TextScaled = true
+        button.Parent = menu
+        
+        local btnCorner = Instance.new("UICorner")
+        btnCorner.CornerRadius = UDim.new(0, 8)
+        btnCorner.Parent = button
+        
+        -- Rainbow hover effect
+        button.MouseEnter:Connect(function()
+            spawn(function()
+                local hue = 0
+                while button.BackgroundColor3 ~= Color3.fromRGB(25, 25, 25) do
+                    hue = (hue + 0.05) % 1
+                    button.BackgroundColor3 = Color3.fromHSV(hue, 1, 0.5)
+                    wait(0.05)
+                end
+            end)
+        end)
+        
+        button.MouseLeave:Connect(function()
+            button.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+        end)
+        
+        y = y + 50
+    end
+    
+    return screenGui, menu
+end
+
+-- Style 3: Minimalista
+local function createMenuStyle3()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "BladeBallMenu"
+    screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    
+    local menu = Instance.new("Frame")
+    menu.Size = UDim2.new(0, 380, 0, 520)
+    menu.Position = UDim2.new(0.5, -190, 0.5, -260)
+    menu.BackgroundColor3 = Color3.fromRGB(245, 245, 245)
+    menu.BorderSizePixel = 0
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 20)
+    corner.Parent = menu
+    
+    local shadow = Instance.new("ImageLabel")
+    shadow.Image = "rbxassetid://1316045217"
+    shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+    shadow.ImageTransparency = 0.6
+    shadow.Size = UDim2.new(1.1, 0, 1.1, 0)
+    shadow.Position = UDim2.new(-0.05, 0, -0.05, 0)
+    shadow.BackgroundTransparency = 1
+    shadow.ZIndex = 0
+    shadow.Parent = menu
+    
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 60)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = "Blade Ball Script"
+    title.TextColor3 = Color3.fromRGB(30, 30, 30)
+    title.TextSize = 24
+    title.Font = Enum.Font.GothamBold
+    title.Parent = menu
+    
+    local subtitle = Instance.new("TextLabel")
+    subtitle.Size = UDim2.new(1, 0, 0, 30)
+    subtitle.Position = UDim2.new(0, 0, 0, 50)
+    subtitle.BackgroundTransparency = 1
+    subtitle.Text = "999ghostfear666 ⛧"
+    subtitle.TextColor3 = Color3.fromRGB(100, 100, 100)
+    subtitle.TextSize = 12
+    subtitle.Font = Enum.Font.Gotham
+    subtitle.Parent = menu
+    
+    return screenGui, menu
+end
+
+-- Style 4: Hacker
+local function createMenuStyle4()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "BladeBallMenu"
+    screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    
+    local menu = Instance.new("Frame")
+    menu.Size = UDim2.new(0, 450, 0, 500)
+    menu.Position = UDim2.new(0.5, -225, 0.5, -250)
+    menu.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    menu.BorderSizePixel = 0
+    
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, 0, 0, 50)
+    title.Position = UDim2.new(0, 0, 0, 0)
+    title.BackgroundTransparency = 1
+    title.Text = ""
+    title.TextColor3 = Color3.fromRGB(0, 255, 65)
+    title.TextSize = 20
+    title.Font = Enum.Font.Code
+    title.Parent = menu
+    
+    -- Typewriter effect
+    local fullText = "> BALL_SCRIPT.exe ⛧\n> Initializing...\n> Developed by 999ghostfear666"
+    local currentText = ""
+    spawn(function()
+        for i = 1, #fullText do
+            currentText = currentText .. string.sub(fullText, i, i)
+            title.Text = currentText
+            wait(0.05)
+        end
+    end)
+    
+    return screenGui, menu
+end
+
+-- Style 5: Tabs
+local function createMenuStyle5()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "BladeBallMenu"
+    screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    
+    local menu = Instance.new("Frame")
+    menu.Size = UDim2.new(0, 500, 0, 550)
+    menu.Position = UDim2.new(0.5, -250, 0.5, -275)
+    menu.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+    menu.BackgroundTransparency = 0.1
+    menu.BorderSizePixel = 0
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 12)
+    corner.Parent = menu
+    
+    local tabs = {"⚡ Player", "🧭 Teleport", "🎒 Itens", "🛡️ Combat", "⚙️ Settings"}
+    local tabButtons = {}
+    local tabContents = {}
+    
+    for i, tabName in ipairs(tabs) do
+        local tab = Instance.new("TextButton")
+        tab.Size = UDim2.new(0.2, 0, 0, 40)
+        tab.Position = UDim2.new((i-1) * 0.2, 0, 0, 0)
+        tab.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+        tab.Text = tabName
+        tab.TextColor3 = Color3.fromRGB(255, 255, 255)
+        tab.Font = Enum.Font.Gotham
+        tab.TextSize = 14
+        tab.Parent = menu
+        
+        local content = Instance.new("ScrollingFrame")
+        content.Size = UDim2.new(1, 0, 1, -50)
+        content.Position = UDim2.new(0, 0, 0, 50)
+        content.BackgroundTransparency = 1
+        content.CanvasSize = UDim2.new(0, 0, 0, 400)
+        content.ScrollBarThickness = 6
+        content.Visible = i == 1
+        content.Parent = menu
+        
+        tabButtons[i] = tab
+        tabContents[i] = content
+        
+        tab.MouseButton1Click:Connect(function()
+            for j, contentFrame in ipairs(tabContents) do
+                contentFrame.Visible = false
+                tabButtons[j].BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+            end
+            content.Visible = true
+            tab.BackgroundColor3 = Color3.fromRGB(0, 100, 200)
+            playClickSound()
+        end)
+    end
+    
+    -- Player Tab Content
+    local playerContent = tabContents[1]
+    local playerOptions = {
+        {"🎯 Auto Parry", toggleAutoParry},
+        {"🛡️ Auto Block", toggleAutoBlock},
+        {"💨 Auto Dodge", toggleAutoDodge},
+        {"🏃 Speed Boost", toggleSpeedBoost},
+        {"🕊️ Fly Mode", toggleFlyMode},
+        {"👁️ ESP", toggleESP},
+        {"🔭 FOV: " .. config.fovValue, function() setFOV(config.fovValue + 10) end}
+    }
+    
+    local y = 10
+    for _, opt in ipairs(playerOptions) do
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(0.9, 0, 0, 45)
+        btn.Position = UDim2.new(0.05, 0, 0, y)
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+        btn.Text = opt[1]
+        btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        btn.Font = Enum.Font.Gotham
+        btn.TextScaled = true
+        btn.Parent = playerContent
+        
+        local btnCorner = Instance.new("UICorner")
+        btnCorner.CornerRadius = UDim.new(0, 8)
+        btnCorner.Parent = btn
+        
+        btn.MouseButton1Click:Connect(function()
+            playClickSound()
+            opt[2]()
+        end)
+        
+        y = y + 55
+    end
+    
+    -- Items Tab Content
+    local itemsContent = tabContents[3]
+    local swordInput = Instance.new("TextBox")
+    swordInput.Size = UDim2.new(0.9, 0, 0, 45)
+    swordInput.Position = UDim2.new(0.05, 0, 0, 10)
+    swordInput.PlaceholderText = "Nome da espada..."
+    swordInput.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    swordInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+    swordInput.Font = Enum.Font.Gotham
+    swordInput.TextSize = 16
+    swordInput.Parent = itemsContent
+    
+    local effectDropdown = Instance.new("TextButton")
+    effectDropdown.Size = UDim2.new(0.9, 0, 0, 45)
+    effectDropdown.Position = UDim2.new(0.05, 0, 0, 65)
+    effectDropdown.Text = "Efeito: Neon"
+    effectDropdown.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    effectDropdown.TextColor3 = Color3.fromRGB(255, 255, 255)
+    effectDropdown.Parent = itemsContent
+    
+    local spawnBtn = Instance.new("TextButton")
+    spawnBtn.Size = UDim2.new(0.9, 0, 0, 45)
+    spawnBtn.Position = UDim2.new(0.05, 0, 0, 120)
+    spawnBtn.Text = "✨ Criar Espada"
+    spawnBtn.BackgroundColor3 = Color3.fromRGB(0, 100, 150)
+    spawnBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    spawnBtn.Parent = itemsContent
+    
+    local currentEffect = "Neon"
+    effectDropdown.MouseButton1Click:Connect(function()
+        local effects = {"Neon", "Fire", "Ice", "None"}
+        local newIndex = (table.find(effects, currentEffect) or 1) % 4 + 1
+        currentEffect = effects[newIndex]
+        effectDropdown.Text = "Efeito: " .. currentEffect
+        playClickSound()
+    end)
+    
+    spawnBtn.MouseButton1Click:Connect(function()
+        local swordName = swordInput.Text
+        if swordName == "" then swordName = "MythicalSword" end
+        addVisualSword(swordName, currentEffect)
+        swordInput.Text = ""
+    end)
+    
+    return screenGui, menu
+end
+
+-- Toggle Button
+local function createToggleButton(menuGUI, menuFrame)
+    local toggleGui = Instance.new("ScreenGui")
+    toggleGui.Name = "MenuToggle"
+    toggleGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    
+    local toggleBtn = Instance.new("ImageButton")
+    toggleBtn.Size = UDim2.new(0, 55, 0, 55)
+    toggleBtn.Position = UDim2.new(0, 15, 0, 15)
+    toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+    toggleBtn.BackgroundTransparency = 0# blade-ball
